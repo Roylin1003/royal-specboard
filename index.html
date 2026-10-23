@@ -253,6 +253,7 @@ const DEFAULTS = {
   圖片框:{type:'rect', w:960, h:540, fill:'#2B3038', r:8},
   圓形:  {type:'ellipse', w:120, h:120, fill:'#3B7A8C'},
   分隔線:{type:'rect', w:1200,h:2,   fill:'#3A404A', r:0},
+  角色:  {type:'girl', w:420, h:900, fill:'none'},   // 角色框：Live2D 妹子活生生站在框裡（2026-10-23 Master：「設計師工作檯和妹子台交流」）
 };
 
 let canvasDef = {w:2560,h:1440,bg:'#0E1116',grid:8};
@@ -346,6 +347,11 @@ function imgOf(key){
 }
 function drawShape(s){
   ctx.save(); ctx.globalAlpha*=(s.op??100)/100;
+  if (s.type==='girl'){                                   // 角色框：畫布只畫虛線框＋標籤，妹子本人是疊在上面的 iframe（syncGirls）
+    ctx.setLineDash([8,6]); ctx.strokeStyle='#EB9AB6'; ctx.lineWidth=2; ctx.strokeRect(s.x,s.y,s.w,s.h); ctx.setLineDash([]);
+    ctx.fillStyle='#EB9AB6'; ctx.font='600 20px "Noto Sans TC",system-ui,sans-serif'; ctx.textBaseline='bottom'; ctx.fillText('角色 '+s.id+(girlSrc()?'':'（本機開才會出現妹子）'),s.x+4,s.y-4);
+    ctx.restore(); return;
+  }
   if (s.type==='image'){
     const im=imgOf(s.img);
     if (im && im.complete && im.naturalWidth) ctx.drawImage(im,s.x,s.y,s.w,s.h);
@@ -612,7 +618,26 @@ for (const [id,vert] of [['sbX',0],['sbY',1]]){
     el.onpointermove=mv; el.onpointerup=el.onpointercancel=()=>{ el.onpointermove=null; el.classList.remove('on'); };
   });
 }
-function tick(){ if(dirty){render();updBars();dirty=false;} requestAnimationFrame(tick); }
+/* 角色框的妹子：每個 girl 框疊一個 Live2D 引擎桌面模式的 iframe（透明背景、不吃滑鼠），框移到哪她跟到哪；
+   視線：把滑鼠位置轉成 iframe 座標交給 deskPointer（同一個伺服器開才拿得到；file:// 開就只會自己看來看去） */
+// 妹子只在本機（基地伺服器）出現：線上公開版不連片場代號站，代號不寫進公開程式
+function girlSrc(){ return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)?'../Live2D-Engine/index.html#desk':null; }
+const GIRLS=new Map();
+function syncGirls(){
+  const host=cv.parentElement, live=new Set();
+  for (const s of shapes){ if (s.type!=='girl') continue; live.add(s.id);
+    let f=GIRLS.get(s.id);
+    if (!girlSrc()) continue;
+    if (!f){ f=document.createElement('iframe'); f.src=girlSrc(); f.title='角色 '+s.id; f.tabIndex=-1;
+      f.style.cssText='position:absolute;border:0;background:transparent;pointer-events:none;z-index:2'; f.setAttribute('allowtransparency','true'); host.appendChild(f); GIRLS.set(s.id,f); }
+    const L=cv.offsetLeft+ox+s.x*S, T=cv.offsetTop+oy+s.y*S;
+    f.style.left=L+'px'; f.style.top=T+'px'; f.style.width=Math.max(1,s.w*S)+'px'; f.style.height=Math.max(1,s.h*S)+'px';
+    f.style.opacity=(s.op??100)/100;
+  }
+  for (const [id,f] of GIRLS) if (!live.has(id)){ f.remove(); GIRLS.delete(id); }
+}
+addEventListener('pointermove',e=>{ for (const f of GIRLS.values()){ try{ const r=f.getBoundingClientRect(); f.contentWindow.deskPointer&&f.contentWindow.deskPointer(e.clientX-r.left,e.clientY-r.top); }catch{} } });
+function tick(){ if(dirty){render();updBars();syncGirls();dirty=false;} requestAnimationFrame(tick); }
 
 function handles(s){
   const xs=[s.x,s.x+s.w/2,s.x+s.w], ys=[s.y,s.y+s.h/2,s.y+s.h], out=[];
@@ -689,7 +714,7 @@ function parse(text){
       continue;
     }
     const type=ln.split(/\s+/)[0];
-    if (type!=='rect'&&type!=='ellipse'&&type!=='image') continue;
+    if (type!=='rect'&&type!=='ellipse'&&type!=='image'&&type!=='girl') continue;
     let id=(kv.id||'').replace(/\s+/g,'_')||('s'+(counter++));
     { const base=id; let n=2; while(seen.has(id)) id=base+(n++); seen.add(id); }   // 重複 id 自動去重（之後 link 行要靠 id）
     const num=(k,fb)=>{ const v=clampVal(k,+kv[k]); return v===null?fb:v; };
@@ -1059,7 +1084,7 @@ for (const el of document.querySelectorAll('[data-scrub]')){
 function add(name){
   const d=DEFAULTS[name], g=canvasDef.grid||1;
   const s={...d,id:(name.replace(/[^\u4e00-\u9fa5a-zA-Z]/g,'')||'s'),op:100,x:0,y:0};
-  s.id = ({容器:'box',按鈕:'btn',標題:'title',內文:'text',導覽列:'nav',圖片框:'img',圓形:'dot',分隔線:'div'}[name]||'s')+(counter++);
+  s.id = ({容器:'box',按鈕:'btn',標題:'title',內文:'text',導覽列:'nav',圖片框:'img',圓形:'dot',分隔線:'div',角色:'girl'}[name]||'s')+(counter++);
   s.x=Math.round((canvasDef.w-s.w)/2/g)*g;
   s.y=Math.round((canvasDef.h-s.h)/2/g)*g;
   for (let i=0;i<20 && shapes.some(o=>o.x===s.x&&o.y===s.y);i++) s.y+=g*4;

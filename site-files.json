@@ -1,0 +1,11 @@
+{
+ "_說明": "公開白名單（2026-12-03 .git 外洩修補，A306）：只有這裡列的檔會輸出到 site-out/ 並部署；新檔預設不上線。",
+ "files": [
+  "LICENSE",
+  "_headers",
+  "index.html",
+  "samples/gem-drop-arcade-menu.spec.txt",
+  "samples/specboard-self-v1.spec.txt",
+  "snapshot-capture.js"
+ ]
+}

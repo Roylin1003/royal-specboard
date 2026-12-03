@@ -1,0 +1,7 @@
+# 2026-12-03 .git 外洩修補（A306）：只部署 site-out/（照 site-files.json 輸出），不再整個資料夾上線。
+name = "royal-specboard"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[assets]
+directory = "./site-out"
